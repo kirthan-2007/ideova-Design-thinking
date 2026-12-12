@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BP Alert</title>
+<meta name="claude:search" content="BP Alert is a blood pressure tracker prototype. Users log systolic and diastolic readings, see history and a graph, get high or low alerts, set medicine reminders and save emergency contacts. It also logs pulse, shows a 7-day average, a measuring checklist, a doctor report and health tips. Mobile app style in blue and red, with sample data.">
+<style>
+:root{--bg:#fff;--soft:#eef4fc;--ink:#13233f;--mute:#5b6b85;--blue:#1457c9;--red:#d7263d;--line:#d9e3f2;--ok:#147a4b;--warn:#a85d00;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1626;--soft:#17233b;--ink:#eaf0fb;--mute:#a3b1c9;--blue:#4c8dff;--red:#ff6b7d;--line:#2a3854;--ok:#4cc98b;--warn:#f0ad4e;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e1626;--soft:#17233b;--ink:#eaf0fb;--mute:#a3b1c9;--blue:#4c8dff;--red:#ff6b7d;--line:#2a3854;--ok:#4cc98b;--warn:#f0ad4e;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding:16px 16px 96px}
+h1,h2{margin:8px 0 12px;line-height:1.2}
+.card{background:var(--soft);border-radius:16px;padding:16px;margin-bottom:12px}
+.big{font-size:56px;font-weight:800;line-height:1.1}
+small{color:var(--mute)}
+label{display:block;margin-bottom:10px;font-weight:600}
+input{width:100%;padding:12px;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px;width:100%;background:var(--blue);color:#fff;cursor:pointer}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row button{width:auto;padding:4px 10px;background:none;color:var(--red)}
+.alert{border:2px solid var(--c);border-radius:14px;padding:12px;margin-bottom:12px}
+.alert b{color:var(--c)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{max-width:88px;background:none;color:var(--mute);font-size:12px;padding:8px 0;border-radius:0}
+nav button.on{color:var(--blue)}
+nav span{display:block;font-size:20px}
+section{display:none}section.on{display:block}
+#welcome{text-align:center;padding-top:18vh}
+svg{width:100%;height:auto}
+</style>
+</head>
+<body>
+<main>
+<section id="welcome" class="on">
+  <div style="font-size:88px">❤️</div>
+  <h1 style="font-size:40px;color:var(--blue)">BP <span style="color:var(--red)">Alert</span></h1>
+  <p>Smart blood pressure monitoring</p>
+  <button data-go="home">Get Started</button>
+  <p><small>Educational prototype, not a medical device.</small></p>
+</section>
+
+<section id="home">
+  <h2>Home</h2>
+  <p><a href="tel:112" style="display:block;text-align:center;background:#d7263d;color:#fff;border-radius:12px;padding:16px;font-weight:800;font-size:20px;text-decoration:none">🚨 Emergency call 112</a></p>
+  <div id="due"></div>
+  <div class="card"><small>Latest reading (mmHg)</small><div class="big" id="latest"></div><small id="when"></small></div>
+  <div id="status"></div>
+  <div class="card"><small>7-day average</small><h2 id="avg"></h2></div>
+  <div class="card"><b>Heart-healthy habits</b><br>Eat less salt, stay physically active, keep a healthy weight and take medicines as prescribed.</div>
+  <button data-go="add">Add BP reading</button>
+</section>
+
+<section id="add">
+  <h2>Add BP reading</h2>
+  <div class="card"><b>Before you measure</b><br>Rest quietly for 5 minutes. Keep feet flat and your arm supported at heart level. Avoid caffeine, exercise and smoking for 30 minutes.</div>
+  <label>Systolic (top number)<input id="sys" type="number" inputmode="numeric" placeholder="120"></label>
+  <label>Diastolic (bottom number)<input id="dia" type="number" inputmode="numeric" placeholder="80"></label>
+  <label>Pulse (optional)<input id="pulse" type="number" inputmode="numeric" placeholder="72"></label>
+  <button id="save">Save reading</button>
+  <p id="err" style="color:var(--red)" role="alert"></p>
+</section>
+
+<section id="history">
+  <h2>BP history</h2>
+  <div class="card"><svg id="chart" viewBox="0 0 320 180" role="img" aria-label="Graph of recent readings"></svg>
+  <small><b style="color:var(--blue)">● Systolic</b> &nbsp; <b style="color:var(--red)">● Diastolic</b> &nbsp; last 7 readings</small></div>
+  <div id="list"></div>
+  <p><button id="report">Create doctor report</button></p>
+  <textarea id="out" rows="8" readonly hidden style="width:100%;background:var(--bg);color:var(--ink)"></textarea>
+</section>
+
+<section id="meds">
+  <h2>Medicine reminders</h2>
+  <label>Medicine name<input id="med" placeholder="Medicine name"></label>
+  <label>Time<input id="time" type="time"></label>
+  <button id="addMed">Set reminder</button>
+  <div id="medList"></div>
+  <p><small>Reminders appear on the Home screen while this page is open.</small></p>
+</section>
+
+<section id="sos">
+  <h2>Emergency support</h2>
+  <p><a href="tel:112" style="display:block;text-align:center;background:#d7263d;color:#fff;border-radius:12px;padding:16px;font-weight:800;font-size:20px;text-decoration:none">🚨 Emergency call 112</a></p>
+  <div class="card"><b>Emergency: 112</b><br><a href="tel:112" style="color:var(--red)">Call 112</a><br><b>Ambulance: 108</b><br><a href="tel:108" style="color:var(--red)">Call 108</a></div>
+  <label>Doctor’s name and number<input id="doc" placeholder="Name, phone"></label>
+  <label>Family contact<input id="fam" placeholder="Name, phone"></label>
+  <button id="saveC">Save contacts</button>
+  <p id="saved" role="status"></p>
+  <div id="calls"></div>
+  <div class="alert" style="--c:var(--red)"><b>Call 112 now if there is</b><br>Chest pain, breathlessness, sudden weakness or numbness, trouble speaking, vision changes or severe back pain.</div>
+  <label>Medical ID<input id="mid" placeholder="Blood group, allergies, conditions"></label>
+  <p><button id="saveM">Save medical ID</button></p>
+  <p><button id="help" style="background:#d7263d">Create SOS message</button></p>
+  <textarea id="msg" rows="5" readonly hidden style="width:100%;background:var(--bg);color:var(--ink)"></textarea>
+  <a id="sms" hidden style="color:var(--blue)">Open in messaging app</a>
+  <p><a href="https://www.google.com/maps/search/hospitals+near+me" target="_blank" rel="noopener" style="color:var(--blue)">Find nearby hospitals (needs internet)</a></p>
+</section>
+</main>
+
+<nav hidden>
+  <button data-go="home"><span>🏠</span>Home</button>
+  <button data-go="add"><span>➕</span>Add</button>
+  <button data-go="history"><span>📊</span>History</button>
+  <button data-go="meds"><span>🔔</span>Medicine</button>
+  <button data-go="sos"><span>🚨</span>SOS</button>
+</nav>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const day=86400000, now=Date.now();
+let data={r:[[118,76],[124,79],[132,84],[128,82],[136,88],[122,78]].map((v,i)=>({s:v[0],d:v[1],t:now-(6-i)*day})),m:[],doc:'',fam:''};
+try{data=JSON.parse(localStorage.getItem('bpalert'))||data}catch(e){}
+const keep=()=>{try{localStorage.setItem('bpalert',JSON.stringify(data))}catch(e){}};
+
+function kind(s,d){
+  if(s>180||d>120)return['Very high','--red','Rest 5 minutes and measure again. If it is still this high, contact a doctor now. With chest pain, breathlessness, weakness or vision changes, call 112.'];
+  if(s>=140||d>=90)return['High (stage 2 range)','--red','Measure again after rest and speak to a doctor.'];
+  if(s>=130||d>=80)return['High (stage 1 range)','--warn','Keep monitoring and discuss it with a doctor.'];
+  if(s<90||d<60)return['Low','--warn','If you feel faint, dizzy or unwell, get medical help.'];
+  if(s>=120)return['Elevated','--warn','Keep monitoring regularly.'];
+  return['Normal','--ok','This reading is in the normal range.'];
+}
+const fmt=t=>new Date(t).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+
+function render(){
+  const last=data.r[data.r.length-1], k=last&&kind(last.s,last.d);
+  $('latest').textContent=last?last.s+'/'+last.d:'No data';
+  $('when').textContent=last?fmt(last.t)+(last.p?', pulse '+last.p:''):'Add your first reading';
+  $('status').innerHTML=last?`<div class="alert" style="--c:var(${k[1]})"><b>${k[0]}</b><br>${k[2]}</div>`:'';
+  const w=data.r.filter(x=>x.t>Date.now()-7*day), mean=key=>Math.round(w.reduce((n,x)=>n+x[key],0)/w.length);
+  $('avg').textContent=w.length?mean('s')+'/'+mean('d'):'No readings';
+  $('out').hidden=true;
+  $('list').innerHTML=data.r.slice().reverse().map((x,i)=>{const c=kind(x.s,x.d);return`<div class="row"><span><b>${x.s}/${x.d}</b><br><small>${fmt(x.t)}${x.p?', pulse '+x.p:''}</small></span><span style="color:var(${c[1]})">${c[0]}</span><button data-rm="${data.r.length-1-i}" aria-label="Delete reading">✕</button></div>`}).join('');
+  const a=data.r.slice(-7), top=Math.max(160,...a.map(x=>x.s+10));
+  const X=i=>34+i*(a.length>1?276/(a.length-1):0), Y=v=>170-v/top*160;
+  let g=[40,80,120,160].map(v=>`<line x1="28" x2="315" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="0" y="${Y(v)+4}" font-size="10" fill="var(--mute)">${v}</text>`).join('');
+  for(const [key,col] of [['s','--blue'],['d','--red']]){
+    g+=`<polyline fill="none" stroke="var(${col})" stroke-width="3" points="${a.map((x,i)=>X(i)+','+Y(x[key])).join(' ')}"/>`;
+    g+=a.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x[key])}" r="4" fill="var(${col})"/>`).join('');
+  }
+  $('chart').innerHTML=g;
+  $('medList').innerHTML=data.m.map((m,i)=>`<div class="row"><span><b>${esc(m.n)}</b> at ${m.t}</span><button data-del="${i}">Remove</button></div>`).join('');
+  due();
+}
+function due(){
+  const hm=new Date().toTimeString().slice(0,5), today=new Date().toDateString();
+  $('due').innerHTML=data.m.map((m,i)=>m.t<=hm&&m.done!==today?`<div class="alert" style="--c:var(--blue)"><b>🔔 Time for ${esc(m.n)}</b> (${m.t})<br><button data-done="${i}">Mark as taken</button></div>`:'').join('');
+}
+function go(id){
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));
+  document.querySelector('nav').hidden=id==='welcome';
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
+  scrollTo(0,0);
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  if(b.dataset.go)go(b.dataset.go);
+  if(b.dataset.rm){data.r.splice(+b.dataset.rm,1);keep();render()}
+  if(b.dataset.del){data.m.splice(+b.dataset.del,1);keep();render()}
+  if(b.dataset.done){data.m[+b.dataset.done].done=new Date().toDateString();keep();render()}
+});
+$('save').onclick=()=>{
+  const s=+$('sys').value, d=+$('dia').value;
+  if(!(s>=60&&s<=260&&d>=30&&d<=160&&s>d)){$('err').textContent='Enter systolic 60–260 and diastolic 30–160, with systolic higher.';return}
+  const p=+$('pulse').value||0;
+  if(p&&(p<30||p>220)){$('err').textContent='Enter a pulse from 30 to 220, or leave it empty.';return}
+  data.r.push({s,d,p,t:Date.now()});$('pulse').value='';keep();render();
+  $('err').textContent=$('sys').value=$('dia').value='';go('home');
+};
+$('report').onclick=()=>{
+  const o=$('out');
+  o.value='BP Alert report (prototype)\n'+data.r.map(x=>fmt(x.t)+': '+x.s+'/'+x.d+(x.p?', pulse '+x.p:'')).join('\n')+'\nMedicines: '+(data.m.map(m=>m.n+' at '+m.t).join(', ')||'none');
+  o.hidden=false;o.select();
+};
+$('addMed').onclick=()=>{
+  const n=$('med').value.trim(), t=$('time').value;
+  if(!n||!t)return;
+  data.m.push({n,t});$('med').value='';keep();render();
+};
+$('doc').value=data.doc;$('fam').value=data.fam;$('mid').value=data.mid||'';
+const phone=v=>v.replace(/[^\d+]/g,'');
+function calls(){
+  $('calls').innerHTML=[['doctor',data.doc],['family',data.fam]].filter(x=>phone(x[1]).length>2).map(x=>`<p><a href="tel:${phone(x[1])}" style="color:var(--blue)">Call ${x[0]}: ${esc(x[1])}</a></p>`).join('');
+}
+calls();
+$('saveM').onclick=()=>{data.mid=$('mid').value;keep();$('saved').textContent='Medical ID saved'};
+$('help').onclick=()=>{
+  const l=data.r[data.r.length-1];
+  const t='I need help. Please call me.'+(l?' Last BP: '+l.s+'/'+l.d+' ('+fmt(l.t)+').':'')+(data.mid?' Medical ID: '+data.mid:'');
+  $('msg').value=t;$('msg').hidden=false;$('msg').select();
+  $('sms').href='sms:'+phone(data.fam)+'?body='+encodeURIComponent(t);$('sms').hidden=false;
+};
+$('saveC').onclick=()=>{data.doc=$('doc').value;data.fam=$('fam').value;keep();calls();$('saved').textContent='Contacts saved'};
+render();setInterval(due,15000);
+</script>
+</body>
+</html>
